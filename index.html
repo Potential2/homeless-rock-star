@@ -115,13 +115,14 @@ document.querySelectorAll('#btns button').forEach(b=>{const k=b.dataset.b;
  ['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>b.classList.remove('on')))});
 cv.addEventListener('pointerdown',e=>{tap('start');
  const r=cv.getBoundingClientRect(),cx=(e.clientX-r.left)*W/r.width,cy=(e.clientY-r.top)*H/r.height;
- if(state==='choice'){const rc=choice.phase===0?choiceRects():profRects(),n=choice.phase===0?3:8;
+ if(state==='menu'){const rc=menuRects();for(let i=0;i<4;i++){const q=rc[i];if(cx>=q.x&&cx<=q.x+q.w&&cy>=q.y&&cy<=q.y+q.h)pickFood(i)}}
+ else if(state==='choice'){const rc=choice.phase===0?choiceRects():profRects(),n=choice.phase===0?3:8;
   for(let i=0;i<n;i++){const q=rc[i];if(cx>=q.x&&cx<=q.x+q.w&&cy>=q.y&&cy<=q.y+q.h){if(choice.phase===0)pickStat(i);else pickProf(i)}}}
  else if(state==='profchoice'){const rc=profRects();for(let i=0;i<8;i++){const q=rc[i];if(cx>=q.x&&cx<=q.x+q.w&&cy>=q.y&&cy<=q.y+q.h)pickSecondary(i)}}
  else if(state==='gallery')state=galleryReturn;
  else if(state==='artwin'){if(stT>50){state='profchoice';stT=0}}
  else if(state==='win'){if(stT>40){if(cx>=300&&cx<=450&&cy>=228&&cy<=262&&echelon<echelonUnlocked)startRun(echelon+1);else startRun(echelon)}}
- else if(state==='play'){if(cx>=424&&cy<=30){state='gallery';galleryReturn='play'}else for(const tx of STAGES[stageIdx].trucks||[]){const sx=tx-camX;if(cx>=sx-54&&cx<=sx+54&&cy>=92&&cy<=160&&truckAt()===tx)tryEat()}}});
+ else if(state==='play'){if(cx>=424&&cy<=30){state='gallery';galleryReturn='play'}else for(const tx of STAGES[stageIdx].trucks||[]){const sx=tx-camX;if(cx>=sx-54&&cx<=sx+54&&cy>=92&&cy<=160&&truckAt()===tx)openMenu()}}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- stages (data, not hardcoded) ---------- */
@@ -135,17 +136,17 @@ const STAGES=[
   bins:[620,1750,2350],pieces:[['street-critter',300],['ebt-card',1500],['trash-can',2050]],
   boss:{kind:'rackula',name:'COUNT RACKULA',hp:230,pts:2000,bar:'#9a1fd0',scale:2.35}},
  {name:'NEON SUBWAY',theme:1,len:2900,endName:'EXIT TO THE GIG',trucks:[800,2100],
-  waves:[{at:420,q:['C','R','C']},{at:950,q:['P','R','P','C']},{at:1500,q:['R','C','B','P','R']},{at:2050,q:['C','C','P','B','R']},{at:2500,q:['BOSS']}],
+  waves:[{at:420,q:['C','R','C']},{at:950,q:['P','R','H','C']},{at:1500,q:['R','C','B','H','R']},{at:2050,q:['C','H','P','B','R']},{at:2500,q:['BOSS']}],
   bins:[500,1600,2400],pieces:[['boombox',650],['lamp-and-notes',1250],['crown-face',1850],['lantern',2450]],
   boss:{kind:'scratch',name:'SCRATCH, ALLEY QUEEN',hp:340,pts:2500,bar:'#ff4fa3',scale:2.45}},
  {name:'ROOFTOP DAWN — THE GIG',theme:2,len:3000,endName:'THE GIG',trucks:[900,2250],
-  waves:[{at:420,q:['R','C','P','R']},{at:1000,q:['C','B','C','P','R']},{at:1600,q:['P','R','C','B','C','R']},{at:2200,q:['C','P','R','B','C','P']},{at:2620,q:['BOSS']}],
+  waves:[{at:420,q:['R','C','P','R']},{at:1000,q:['C','B','H','P','R']},{at:1600,q:['P','R','C','H','C','R']},{at:2200,q:['C','P','H','B','C','P']},{at:2620,q:['BOSS']}],
   bins:[700,1900,2600],pieces:[['lazarus-figure',450],['lettering-home',1100],['lettering-less',1700],['buildings',2350],['lettering-rockstar',2750]],
   boss:{kind:'baron',name:'BARON VON COON',hp:330,pts:3000,bar:'#e0302f',scale:2.95}}
 ];
-const PTS={R:150,B:100,C:200,P:120,T:100};
+const PTS={R:150,B:100,C:200,P:120,T:100,H:200};
 const ARMOR_NAMES=['TRASH CAN LID','CARDBOARD VEST','TIRE-TREAD COAT']; /* v5 addendum: armor pieces rotate through street gear */
-const ARMOR_RATES={R:.12,C:.12,P:.08,T:.05}; /* independent drop roll per regular enemy type */
+const ARMOR_RATES={R:.12,C:.12,P:.08,T:.05,H:.12}; /* independent drop roll per regular enemy type */
 
 /* ---------- state ---------- */
 let state='title',stT=0,frame=0,camX=0,lockCam=null,shake=0,P,enemies,parts,pops,pickups,projs,waves,score,boss,goT,introT,deadT,stageIdx=0,stageStartScore=0,LEVEL_END=2700,bonus=null,stats={hp:0,atk:0,spd:0},choice=null,pendingAfter=null,wallet=0,armorSeq=0;
@@ -183,7 +184,7 @@ const LADDER={stage1:['feedback','echo','bucket','diver'],bonus1:['everycan','ca
 let skills=new Set(),profs=[0,0,0,0,0,0,0,0],justUnlocked=[];
 let echelon=0,echelonUnlocked=0,costumesUnlocked=0,costume=0,artFound=new Set(),artDone=false,secondaryProf=-1,galleryReturn='title';
 let canBag=0,tokenBank=0,encoreTokens=0,cansSinceArmor=0,comboHits=0,comboChainT=0,crowdT=0,feedbackCd=0,riffCd=0,slideCd=0,holdCd=0;
-let dog=null,dogUsed=false,holdChord=null,snares=[],throws=[],searchedBins=new Set(),repairUsed=false,freeMealPending=false,muralBuffT=0,groundStill=0,snareT=0,searchT=0,secondSetUsed=false;
+let dog=null,dogUsed=false,holdChord=null,snares=[],throws=[],searchedBins=new Set(),repairUsed=false,freeMealPending=false,muralBuffT=0,groundStill=0,snareT=0,searchT=0,secondSetUsed=false,foodSpdT=0,foodAtkT=0;
 function hasSkill(id){return skills.has(id)}
 function pStep(i){return profs[i]+(secondaryProf===i?1:0)} /* the puzzle's secondary profession rides on top of the chosen steps */
 function unlockPoint(p){const list=LADDER[p]||[];for(const id of list){if(!skills.has(id)){skills.add(id);justUnlocked.push(id)}}}
@@ -193,8 +194,8 @@ loadGame();
 function startRun(tier){echelon=tier;reset();state='play'}
 /* ---------- v5: run-wide stat upgrades (owner's design) ---------- */
 function maxHp(){return Math.round(100*Math.pow(1.1,stats.hp))} /* +10% maximum health per health pick, compounding */
-function atkMult(){return Math.pow(1.1,stats.atk)*(muralBuffT>0?1.1:1)} /* +10% damage per attack pick; a mural nearby lifts a Graffiti Artist further */
-function spdMult(){return Math.pow(1.1,stats.spd)*(muralBuffT>0?1.1:1)} /* +10% movement AND attack speed per speed pick; mural buff as above */
+function atkMult(){return Math.pow(1.1,stats.atk)*(muralBuffT>0?1.1:1)*(foodAtkT>0?1.2:1)} /* +10% damage per attack pick; a mural nearby lifts a Graffiti Artist further; a chili dog adds a fifth again while it lasts */
+function spdMult(){return Math.pow(1.1,stats.spd)*(muralBuffT>0?1.1:1)*(foodSpdT>0?1.25:1)} /* +10% movement AND attack speed per speed pick; mural buff as above; fish tacos add a quarter again while they last */
 function doubleHit(){return spdMult()>=1.299} /* three speed picks = 1.1^3 = 1.331 >= +30%: every attack hits twice */
 function atkDur(v){return Math.max(1,Math.round(v/spdMult()))} /* attack durations shrink as attack speed grows */
 function choiceRects(){return[0,1,2].map(i=>({x:20+i*150,y:96,w:140,h:104}))}
@@ -224,6 +225,43 @@ function tryEat(){ /* a meal at the truck: the camp's free meal first, then one 
  else if(pStep(2)>0&&canBag>=8){canBag-=8;P.hp=Math.min(200,P.hp+heal);pop(P.x,P.y,64,'MEAL FOR 8 CANS +'+heal,'#ffb020')}
  else return false;
  sfx('pick');burst(P.x,P.y,26,8,'#e8e2d4',1.2);return true}
+
+/* ---------- v7.2 candidate: the food truck menu - four foods, four different helps ---------- */
+const FOODS=[
+ {name:'STREET PIZZA',cost:1,desc:'THE HOT MEAL, AS EVER',col:'#ffb020'},
+ {name:'FISH TACOS',cost:1,desc:'+25% SPEED FOR 30 SECONDS',col:'#7fd0ff'},
+ {name:'CHILI DOG',cost:2,desc:'+20% ATTACK FOR 30 SECONDS',col:'#ff8a4f'},
+ {name:'SWEET TEA',cost:1,desc:'ROCK METER +50, RIGHT NOW',col:'#4fffb0'}];
+let menu=null;
+function menuRects(){return[0,1,2,3].map(i=>({x:20+(i%2)*224,y:92+((i/2)|0)*76,w:216,h:66}))}
+function dirBits(){return(keys.left?1:0)|(keys.right?2:0)|(keys.up?4:0)|(keys.down?8:0)}
+function openMenu(){if(state!=='play'||truckAt()===null)return;menu={t:0,dir0:dirBits()};state='menu';sfx('pick')}
+function foodAvail(i){ /* a row lights up only when its price can actually be paid */
+ if(i===0){const free=freeMealPending&&hasSkill('meal');if(P.hp>=200)return free;return free||wallet>0||(pStep(2)>0&&canBag>=8)} /* the pizza keeps every old road: the camp's free meal, a card, or a Can Baron's 8 cans */
+ return wallet>=FOODS[i].cost}
+function pickFood(i){
+ if(!menu)return;
+ if(i===0){if(tryEat()){menu=null;state='play'}return} /* the STREET PIZZA is the old truck meal itself, bought through tryEat so nothing about it changes */
+ const f=FOODS[i];if(wallet<f.cost)return; /* too few cards: the row sits dimmed and the pick does nothing */
+ wallet-=f.cost;
+ if(i===1){foodSpdT=1800;pop(P.x,P.y,64,'FISH TACOS - SPEED UP!','#7fd0ff')} /* 30 seconds at 60 frames a second; buying again refreshes the timer, never stacks the percentage */
+ else if(i===2){foodAtkT=1800;pop(P.x,P.y,64,'CHILI DOG - ATTACK UP!','#ff8a4f')}
+ else{P.meter=Math.min(100,P.meter+50);pop(P.x,P.y,64,'SWEET TEA +50 ROCK','#4fffb0')}
+ sfx('pick');menu=null;state='play'}
+function drawMenu(){ /* the truck menu, dressed in the choice screen's clothes */
+ overlay(.78);
+ txt('HOT EATS',W/2,30,13,'#ffd34f','center');
+ txt('THE FOOD TRUCK MENU - EVERY FOOD HELPS A DIFFERENT WAY',W/2,52,6,'#ddd','center');
+ const rc=menuRects();
+ for(let i=0;i<4;i++){const q=rc[i],f=FOODS[i],ok=foodAvail(i);
+  R(q.x,q.y,q.w,q.h,'rgba(10,6,20,.92)');ctx.strokeStyle=ok?f.col:'#3a3444';ctx.lineWidth=2;ctx.strokeRect(q.x+1,q.y+1,q.w-2,q.h-2);
+  txt((i+1)+'',q.x+8,q.y+6,10,ok?'#fff':'#6a6478');
+  txt(f.name,q.x+q.w/2,q.y+8,9,ok?f.col:'#6a6478','center');
+  txt(i===0?'HEALS +'+mealHeal()+' HP':f.desc,q.x+q.w/2,q.y+28,5,ok?'#fff':'#6a6478','center');
+  txt(i===0?(freeMealPending&&hasSkill('meal')?'FREE - ON THE CAMP':wallet>0?'1 CARD':(pStep(2)>0&&canBag>=8?'8 CANS':'1 CARD')):(f.cost===1?'1 CARD':f.cost+' CARDS'),q.x+q.w/2,q.y+46,6,ok?'#ffd34f':'#6a6478','center')}
+ txt('PRESS 1  2  3  4 - OR TAP A FOOD',W/2,248,6,'#fff','center');
+ txt('WALK AWAY OR JUMP TO CLOSE - WALLET: EBT x'+wallet,W/2,260,5,'#9fd8ff','center')}
+
 function canGain(n){ /* every can picked up anywhere feeds the v6 systems that care about cans */
  if(hasSkill('bucket')){cansSinceArmor+=n;while(cansSinceArmor>=10){cansSinceArmor-=10;if(P.armor<60){P.armor=Math.min(60,P.armor+30);pop(P.x,P.y,60,'SCRAP SHIELD +30 ARMOR','#d7dde6')}}}
  if(!hasSkill('everycan'))return;
@@ -244,7 +282,7 @@ function setupStage(){
 }
 function reset(){
  P={x:70,y:205,z:0,vz:0,vx:0,face:1,hp:100,armor:0,meter:0,inv:0,atk:null,combo:0,comboT:0,hurt:0,down:0,walk:0,lives:2,buf:null,dead:false,jumps:0,flip:0,bvx:0,crash:false,slide:0,slideHit:new Set(),braced:false};
- score=0;stageIdx=0;stageStartScore=0;stats={hp:0,atk:0,spd:0};choice=null;pendingAfter=null;wallet=0;armorSeq=0;skills=new Set();profs=[0,0,0,0,0,0,0,0];canBag=0;tokenBank=0;encoreTokens=0;cansSinceArmor=0;comboHits=0;comboChainT=0;crowdT=0;feedbackCd=0;riffCd=0;slideCd=0;holdCd=0;dog=null;dogUsed=false;holdChord=null;snares=[];throws=[];secondSetUsed=false;muralBuffT=0;snareT=0;setupStage();
+ score=0;stageIdx=0;stageStartScore=0;stats={hp:0,atk:0,spd:0};choice=null;pendingAfter=null;wallet=0;armorSeq=0;skills=new Set();profs=[0,0,0,0,0,0,0,0];canBag=0;tokenBank=0;encoreTokens=0;cansSinceArmor=0;comboHits=0;comboChainT=0;crowdT=0;feedbackCd=0;riffCd=0;slideCd=0;holdCd=0;dog=null;dogUsed=false;holdChord=null;snares=[];throws=[];secondSetUsed=false;muralBuffT=0;snareT=0;foodSpdT=0;foodAtkT=0;menu=null;setupStage();
 }
 function restartStage(){ /* death restarts the CURRENT stage; score rolls back to what it was when the stage began */
  if(bonus)return; /* a bonus stage cannot kill the player, so there is never anything to restart from one */
@@ -297,6 +335,7 @@ function mkC(x,y){const hp=20*enemyMult();return{type:'C',x,y,z:0,vx:0,vz:0,hp,w
 function mkP(x,y){const hp=10*enemyMult();return{type:'P',x,y,z:80,vx:0,vz:0,hp,w:8,h:12,face:-1,st:'hover',t:0,cd:80+rnd(80),flash:0,anim:rnd(100),dead:false,off:(Math.random()<.5?-1:1)*56,tx:0,ty:0,sx:0,sy:0,sz:0}}
 function mkRat(x,y){const hp=12*enemyMult();return{type:'T',x,y,z:0,vx:0,vz:0,hp,w:9,h:11,face:-1,st:'walk',t:0,cd:40+rnd(50),flash:0,anim:rnd(60),dead:false}}
 function mkO(x,y){return{type:'O',x,y,z:0,vx:0,vz:0,hp:20,w:10,h:40,face:-1,st:'walk',t:0,cd:0,flash:0,anim:rnd(60),dead:false}} /* code enforcement officer (bonus 2): walks at the camp, never attacks the player */
+function mkH(x,y){const hp=20*enemyMult();return{type:'H',x,y,z:0,vx:0,vz:0,hp,max:hp,w:11,h:40,face:-1,st:'walk',t:0,cd:70+rnd(70),flash:0,anim:rnd(60),dead:false}} /* hillbilly: cat-tier health on the standard stage multiplier; ambles slower than the cat; strums notes from range, swings the banjo up close */
 function mkBoss(x,y){const b=STAGES[stageIdx].boss,hp=Math.round(b.hp*Math.pow(1.2,echelon));return{type:'boss',kind:b.kind,name:b.name,x,y,z:0,vx:0,vz:0,hp,max:hp,pts:b.pts,bar:b.bar,scale:b.scale,w:20,h:46,face:-1,st:'walk',t:0,cd:110,flash:0,anim:0,dead:false,dashN:0,revived:false,spdBurst:0}}
 function touch(e,r){return Math.abs(P.x-e.x)<r&&Math.abs(P.y-e.y)<10&&P.z<e.z+e.h&&P.z+44>e.z&&P.inv<=0&&P.down<=0}
 
@@ -338,6 +377,7 @@ function hurtEnemy(e,d,dir,kd,kind){ /* kind: 'ground' | 'air' (dropkick, crash 
    if(Math.random()<(e.type==='R'?.2:e.type==='C'?.25:.1))pickups.push({kind:'pizza',x:e.x,y:e.y,t:700});
    if(Math.random()<.12)pickups.push({kind:'potion',x:e.x,y:e.y,t:700});
    if(e.type==='T'&&Math.random()<.3)pickups.push({kind:'ebt',x:e.x,y:e.y,t:700});
+   if(e.type==='H'&&Math.random()<.45)pickups.push({kind:'ebt',x:e.x,y:e.y,t:700}); /* the hillbilly was headed to the same truck: he drops a card more often than anyone - 45% against the rat's 30% */
    const ar=ARMOR_RATES[e.type]||0;if(ar&&Math.random()<ar){pickups.push({kind:'armor',x:e.x,y:e.y,t:700,ai:armorSeq%3,name:ARMOR_NAMES[armorSeq%3]});armorSeq++}
    if(hasSkill('everycan')&&Math.random()<0.18)pickups.push({kind:'can',x:e.x,y:e.y,t:600}) /* loose cans spill out of the fallen once Every Can Counts is learned */}}
 }
@@ -412,7 +452,7 @@ function updPlayer(){HITSTOP_OK=true;
  const busy=P.atk&&ground;
  /* ---------- v6: per-frame skill upkeep ---------- */
  if(P.slide>0){P.slide--;P.x+=P.face*3.4;if(pStep(4)>0){for(const e of enemies){if(e.dead||P.slideHit.has(e)||e.type==='B'||e.type==='P')continue;if(Math.abs(e.x-P.x)<16&&Math.abs(e.y-P.y)<12&&e.z<40){P.slideHit.add(e);hurtEnemy(e,10,P.face,true,'ground')}}}bound()} /* Cart Engineer: the slide is a battering ram */
- if(slideCd>0)slideCd--;if(feedbackCd>0)feedbackCd--;if(riffCd>0)riffCd--;if(holdCd>0)holdCd--;if(crowdT>0)crowdT--;if(muralBuffT>0)muralBuffT--;if(comboChainT>0){comboChainT--;if(comboChainT<=0)comboHits=0}
+ if(slideCd>0)slideCd--;if(feedbackCd>0)feedbackCd--;if(riffCd>0)riffCd--;if(holdCd>0)holdCd--;if(crowdT>0)crowdT--;if(muralBuffT>0)muralBuffT--;if(foodSpdT>0)foodSpdT--;if(foodAtkT>0)foodAtkT--;if(comboChainT>0){comboChainT--;if(comboChainT<=0)comboHits=0}
  if(holdChord){holdChord.t++;if(holdChord.t>300||P.down>0||P.z>0||mx||my||press.jump){holdChord=null;holdCd=600}else{const rad=90+10*pStep(3);for(const e of enemies){if(e.dead)continue;if(Math.abs(e.x-P.x)<rad&&Math.abs(e.y-P.y)<34){e.slowT=6;if(holdChord.t%20===0)hurtEnemy(e,3,P.face,false,'sound');if((e.type==='T'||e.type==='P')&&Math.random()<0.02*pStep(3)){e.dead=true;e.t=1;pop(e.x,e.y,44,'MOVED ON','#ffd34f')}}}if(holdChord.t%30===0&&P.hp<maxHp())P.hp=Math.min(maxHp(),P.hp+1);if(holdChord.t%10===0)parts.push({note:1,x:P.x,y:P.y,z:44,vx:(Math.random()-.5)*1.5,vz:1.2,life:30,c:'#ff4fa3'})}} /* Hold the Chord: the room slows, the note bites, and the player slowly mends */
  if(snareT>0){snareT--;if(mx||my)snareT-=3;if(snareT<=0)snares=snares.filter(s=>Math.abs(P.x-s.x)>16||Math.abs(P.y-s.y)>12)} /* wiggling the movement keys tears Scratch's web faster */
  for(const s of snares){if(Math.abs(P.x-s.x)<14&&Math.abs(P.y-s.y)<10&&snareT<=0){snareT=120;pop(P.x,P.y,60,'STUCK! WIGGLE!','#ff4fa3')}}
@@ -424,7 +464,7 @@ function updPlayer(){HITSTOP_OK=true;
  if(!mx&&!my&&!P.atk&&P.down<=0)autoFace(70,50); /* soft auto-face: only while no direction is held and not mid-attack, so it never fights the player's steering */
  if(hasSkill('ground')&&ground&&!mx&&!my&&!P.atk&&P.down<=0){groundStill++;if(groundStill>=30&&!P.braced){P.braced=true;pop(P.x,P.y,52,'BRACED','#d7dde6')}}else groundStill=0 /* Hold Your Ground: half a second standing still sets the brace */
  if(P.hurt<=0){
-  if(press.punch&&truckAt()!==null&&tryEat())press.punch=false; /* at a food truck, the punch button is the eat button */
+  if(press.punch&&truckAt()!==null){openMenu();press.punch=false} /* at a food truck, the punch button opens the menu */
   if(press.jump&&ground&&!P.atk){P.vz=6.3;P.jumps=1;sfx('jump')}
   else if(press.jump&&!ground&&P.jumps===1){P.vz=5.6;P.jumps=2;P.flip=18;P.crash=true;P.bvx=P.face*4.2;sfx('jump');burst(P.x,P.y,P.z,4,'#cfd4da',1)} /* double jump: the flip — renewed lift plus a forward boost in the facing direction, one per airborne period */
   if(!ground){if((press.punch||press.kick)&&!P.atk){autoFace(170,50);P.atk={type:'jk',t:0,dmg:26,reach:32,kd:true,hit:new Set()};P.x+=P.face*7;P.bvx=P.face*2.4}} /* DROPKICK: both-feet lunge, heavier than the old jump kick, always knocks down */
@@ -454,8 +494,9 @@ function updPlayer(){HITSTOP_OK=true;
   else if(k.kind==='potion'){const heal=40+10*pStep(7);P.hp=Math.min(maxHp(),P.hp+heal);pop(P.x,P.y,56,'POTION +'+heal,'#ff5a5a')} /* Night Nurse steps make potions stronger */
   else if(k.kind==='meal'){const heal=mealHeal();P.hp=Math.min(maxHp(),P.hp+heal);pop(P.x,P.y,56,"CHEF'S MEAL +"+heal,'#ffb020')} /* the Street Chef's free cooked meal */
   else{P.hp=Math.min(maxHp(),P.hp+30);score+=50;pop(P.x,P.y,56,'PIZZA!','#ffb020')}}}
- for(const s of projs){ /* boss ground shockwaves: jump over them or get hit */
-  if(Math.abs(s.x-P.x)<12&&Math.abs(s.y-P.y)<10&&P.z<12)hurtPlayer(12,s.vx>0?1:-1,false)}
+ for(const s of projs){ /* boss ground shockwaves: jump over them or get hit; the hillbilly's strummed notes fly at chest height and are spent on a hit */
+  if(s.kind==='note'){if(Math.abs(s.x-P.x)<12&&Math.abs(s.y-P.y)<10&&P.z<44){hurtPlayer(5,s.vx>0?1:-1,false);s.t=0}}
+  else if(Math.abs(s.x-P.x)<12&&Math.abs(s.y-P.y)<10&&P.z<12)hurtPlayer(12,s.vx>0?1:-1,false)}
 }
 function bound(){P.y=clamp(P.y,GY0,GY1);P.x=clamp(P.x,camX+12,camX+W-12)}
 
@@ -521,6 +562,18 @@ function updEnemy(e){
   case 'hurt':e.x+=e.vx;e.vx*=.9;e.z=Math.max(5,e.z-1.5);if(--e.t<=0)e.st='rise';break;
   case 'rise':e.z+=1.6;e.x+=clamp(P.x+e.off-e.x,-1,1);if(e.z>=76){e.st='hover';e.cd=70+rnd(70);e.off=-e.off}break}
   e.x=clamp(e.x,camX-30,camX+W+30)}
+ else if(e.type==='H'){switch(e.st){ /* hillbilly: ambles toward strumming distance and holds it; from range he strums a note down the lane, up close he winds up and swings the banjo */
+  case 'hurt':e.x+=e.vx;e.vx*=.86;phys(e);if(--e.t<=0&&e.z===0){e.st='walk';e.cd=Math.max(e.cd,30)}break;
+  case 'walk':{e.face=dx>=0?1:-1;const tx=TP.x-e.face*110,ex=tx-e.x,ey=TP.y-e.y;
+   e.x+=clamp(ex,-1,1);e.y+=clamp(ey,-.7,.7); /* one unit a frame at most: slower than the cat's 1.5 prowl, and he backs up to range when crowded */
+   if(e.cd>0)e.cd--;else if(P.down<=0){if(adx<52&&Math.abs(dy)<12){e.st='wind';e.t=16}else if(adx>=60&&adx<190&&Math.abs(dy)<16){e.st='strum';e.t=40;sfx('riff')}}break}
+  case 'strum':e.face=dx>=0?1:-1;if(e.t===20){projs.push({kind:'note',x:e.x+e.face*14,y:e.y,vy:clamp((P.y-e.y)*.03,-.5,.5),vx:e.face*2.6,t:150});parts.push({note:1,x:e.x+e.face*10,y:e.y,z:34,vx:e.face*.6,vz:.8,life:24,c:'#ffd34f'})} /* the note rides the same projs machinery as the Baron's shockwaves, at chest height */
+   if(--e.t<=0){e.st='walk';e.cd=85+rnd(60)}break;
+  case 'wind':e.face=dx>=0?1:-1;if(--e.t<=0){e.st='swing';e.t=10;sfx('hiss')}break;
+  case 'swing':e.x+=e.face*1.2;
+   if(touch(e,22)){hurtPlayer(9,e.face,false);e.t=Math.min(e.t,2)}
+   if(--e.t<=0){e.st='walk';e.cd=80+rnd(60)}break}
+  e.x=clamp(e.x,camX-30,camX+W+30)}
  else if(e.kind==='rackula'){switch(e.st){
   case 'walk':{e.face=dx>=0?1:-1;e.x+=clamp(P.x-e.face*46-e.x,-1,1);e.y+=clamp(P.y-e.y,-.7,.7);
    if(--e.cd<=0){const r=Math.random(),rats=enemies.filter(q=>q.type==='B'&&!q.dead).length;
@@ -578,7 +631,7 @@ function updEnemy(e){
 function spawn(kind,w){
  const base=lockCam!=null?lockCam:camX,side=(w.n++%2)?-1:1,x=side>0?base+W+24:base-24,y=GY0+8+rnd(GY1-GY0-16);
  if(kind==='R')enemies.push(mkR(x,y));else if(kind==='T')enemies.push(mkRat(x,y));else if(kind==='B')enemies.push(mkB(x,y));
- else if(kind==='C')enemies.push(mkC(x,y));else if(kind==='P')enemies.push(mkP(x,y));
+ else if(kind==='C')enemies.push(mkC(x,y));else if(kind==='P')enemies.push(mkP(x,y));else if(kind==='H')enemies.push(mkH(x,y));
  else{boss=mkBoss(base+W+30,(GY0+GY1)/2);enemies.push(boss);pop(base+W/2,190,110,boss.name,'#e8b0ff')}
 }
 function updWaves(){
@@ -600,11 +653,12 @@ function tick(){
  frame++;
  if(hitstop>0){hitstop--;return} /* the freeze: the world holds still and the press waits for the first live tick */
  if(state==='choice'){choice.t++;if(choice.phase===0){if(press.c1)pickStat(0);else if(press.c2)pickStat(1);else if(press.c3)pickStat(2)}else for(let i=0;i<8;i++)if(press['c'+(i+1)])pickProf(i)}
+ else if(state==='menu'){menu.t++;const d=dirBits();if(press.c1)pickFood(0);else if(press.c2)pickFood(1);else if(press.c3)pickFood(2);else if(press.c4)pickFood(3);else if(press.jump){menu=null;state='play'}if(state==='menu'){if(d&~menu.dir0){menu=null;state='play'}else menu.dir0&=d}} /* the truck menu: number keys pick, a fresh direction press walks away, jump closes */
  else if(state==='play'){
   updPlayer();HITSTOP_OK=false;for(const e of enemies)updEnemy(e);updDog();updThrows();
   if(press.gallery){galleryReturn='play';state='gallery'}
   if(bonus)updBonus();
-  for(const s of projs){s.x+=s.vx;s.t--}projs=projs.filter(s=>s.t>0);
+  for(const s of projs){s.x+=s.vx;if(s.vy)s.y+=s.vy;s.t--}projs=projs.filter(s=>s.t>0);
   for(let i=0;i<enemies.length;i++)for(let j=i+1;j<enemies.length;j++){const a=enemies[i],b=enemies[j];
    if(a.dead||b.dead||a.type==='B'||a.type==='P'||b.type==='B'||b.type==='P')continue;if(Math.abs(b.x-a.x)<14&&Math.abs(b.y-a.y)<8){const s=b.y>=a.y?1:-1;a.y-=s*.5;b.y+=s*.5}}
   enemies=enemies.filter(e=>!(e.dead&&e.t<=0));
@@ -638,7 +692,7 @@ function shadow(x,y,w){if(BAKING)return;if(SHDW){ctx.drawImage(SHDW,Math.round(x
 let RS=4/3,BAKING=false,HITSTOP_OK=false,hitstop=0,flashFrame=0,TIER=0;
 const PARALLAX_BUILD=true;const BUILD_LABEL='PARALLAX';
 const LS=1.8,DOG_SCALE=2;
-const ESCALE={T:2.1,R:2.2,B:2.2,C:2.6,P:2.5,O:2.4};
+const ESCALE={T:2.1,R:2.2,B:2.2,C:2.6,P:2.5,O:2.4,H:2.2};
 const BOSS_SCALE={rackula:3.9,scratch:5.2,baron:3.8};
 let SPR={ok:false,tried:false},LAZ=null,SPRITES={},BOSSSPR={},FX=null,SHDW=null,TRAINSpr=null,WHT=null;
 let BGTILES=null,BGTKEY='',BGDirty=true;
@@ -777,6 +831,15 @@ function officerSpecs(){const S=[];const add=(c,o,pre,fr)=>S.push([c,o,pre,fr]);
  add('hurt',{st:'hurt'},g=>g.rotate(-.12));add('hurt',{st:'hurt'},g=>g.rotate(-.05));
  for(let i=0;i<5;i++)add('down',{dead:true},g=>g.translate(0,i));
  return S}
+function hillbillySpecs(){const S=[];const add=(c,o,pre,fr)=>S.push([c,o,pre,fr]);
+ add('idle',{anim:0});add('idle',{anim:30});
+ [0,4,8,12,16,20].forEach(a=>add('walk',{anim:a}));
+ [0,6,12].forEach(a=>add('strum',{st:'strum',anim:a}));
+ add('tele',{st:'wind'});
+ add('swing',{st:'swing'},g=>g.rotate(-.1));add('swing',{st:'swing'},g=>g.rotate(.12));
+ add('hurt',{st:'hurt'},g=>g.rotate(-.12));
+ for(let i=0;i<5;i++)add('down',{dead:true},g=>g.translate(0,i));
+ return S}
 function rackulaSpecs(){const S=[];const add=(c,o,pre,fr)=>S.push([c,o,pre,fr]);
  [0,20,40,60].forEach(a=>add('idle',{anim:a}));
  [5,15,25,35].forEach(a=>add('walk',{anim:a}));
@@ -837,6 +900,7 @@ function entFrame(e,spr){
  if(e.type==='P'){if(st==='hurt')return sprFrame(spr,'hurt',0);if(st==='dive')return sprFrame(spr,'dive',e.t/6);if(st==='rise')return sprFrame(spr,'glide',ai(3,3));return sprFrame(spr,'glide',ai(6,2))}
  if(e.type==='B'){if(st==='hurt')return sprFrame(spr,'hurt',0);if(st==='swoop')return sprFrame(spr,'swoop',e.t/10);if(st==='rise')return sprFrame(spr,'hover',0);return sprFrame(spr,'hover',ai(6,2))}
  if(e.type==='O'){if(st==='hurt')return sprFrame(spr,'hurt',0);return sprFrame(spr,'walk',ai(6,4))}
+ if(e.type==='H'){if(st==='hurt')return sprFrame(spr,'hurt',0);if(st==='wind')return sprFrame(spr,'tele',0);if(st==='strum')return sprFrame(spr,'strum',(40-e.t)/14);if(st==='swing')return sprFrame(spr,'swing',(10-e.t)/6);return sprFrame(spr,'walk',ai(6,3))}
  if(e.kind==='rackula'){if(e.braceT>0)return sprFrame(spr,e.braceT>12?'brace':'reflect',ai(4,6));if(st==='cw')return sprFrame(spr,'brace',ai(4,6));if(st==='wind')return sprFrame(spr,'lash',0);if(st==='bite')return sprFrame(spr,'lash',1+(16-e.t)/5);if(st==='charge')return sprFrame(spr,'lash',4+ai(2,3));if(st==='summon')return sprFrame(spr,'summon',(46-e.t)/15);return sprFrame(spr,'walk',ai(4,5))}
  if(e.kind==='scratch'){if(e.reviveT>0)return sprFrame(spr,'revival',(30-e.reviveT)/10);if(st==='snare')return sprFrame(spr,e.t>15?'webtel':'webshoot',e.t>15?(30-e.t)/5:(15-e.t)/4);if(st==='climb')return sprFrame(spr,'drop',(40-e.t)/10);if(st==='drop')return sprFrame(spr,'drop',e.z>40?4:5);if(st==='crouch')return sprFrame(spr,'pounce',e.t<10?1:0);if(st==='pounce')return sprFrame(spr,'pounce',e.z>20?2:3);if(st==='dash')return sprFrame(spr,'pounce',3+ai(2,2));if(st==='swind'||st==='swind2')return sprFrame(spr,'pounce',0);if(st==='summon')return sprFrame(spr,'webtel',0);return sprFrame(spr,'prowl',ai(5,4))}
  if(e.kind==='baron'){if(e.shrugT>0)return sprFrame(spr,e.shrugT>14?'shrugtel':'shrug',ai(3,5));if(st==='cw')return sprFrame(spr,'windup',(30-e.t)/8);if(st==='charge')return sprFrame(spr,e.t>14?'charge':'skid',e.t>14?ai(3,3):(14-e.t)/7);if(st==='leap')return sprFrame(spr,'slamup',(28-e.t)/7);if(st==='slam')return sprFrame(spr,'slam',e.z>40?0:e.z>10?1:2);if(st==='summon')return sprFrame(spr,'windup',0);return sprFrame(spr,'walk',ai(4,5))}
@@ -861,6 +925,7 @@ function ensureSprites(){if(SPR.tried)return;SPR.tried=true;
    P:bakeEnemySet('P','',pigeonSpecs(),80,48,40,40),
    B:bakeEnemySet('B','',batSpecs(),72,44,36,37),
    O:bakeEnemySet('O','',officerSpecs(),64,110,26,102),
+   H:bakeEnemySet('H','',hillbillySpecs(),84,132,36,124),
    dog:bakeDog()};
   BOSSSPR={rackula:bakeEnemySet('boss','rackula',rackulaSpecs(),200,142,100,132),
    scratch:bakeEnemySet('boss','scratch',scratchSpecs(),264,138,132,128),
@@ -1065,6 +1130,25 @@ function drawRatCritter(e){ /* the street rat: low, quick, all teeth — the sha
  R(13,-8,3,2,'#d8d3c8');R(13,-6,1,2,'#fff');R(15,-6,1,2,'#fff');R(14,-4,1,1,'#fff'); /* the sharp teeth */
  if(e.st==='wind')R(10,-5,6,1,'#ff4040'); /* mouth open before the lunge */
 }
+function banjoBody(){ /* the banjo at the hand point: round pot, pale skin head, long neck */
+ ctx.fillStyle='#8a5a2a';ctx.beginPath();ctx.arc(0,0,6,0,7);ctx.fill();
+ ctx.fillStyle='#e8dcc0';ctx.beginPath();ctx.arc(0,0,4.4,0,7);ctx.fill();
+ ctx.fillStyle='#5a3a16';ctx.fillRect(3,-9,2.4,10);ctx.fillRect(2.4,-11,3.6,2.6);
+ ctx.fillStyle='#2b2b33';ctx.fillRect(-.6,-.6,1.2,1.2)}
+function drawHillbilly(e){ /* straw hat, overalls, a beard - and the banjo he carries everywhere */
+ const a=e.anim,st=e.st,step=st==='walk'?Math.round(Math.sin(a*.22)*2):0;
+ R(-4+step,-13,4,13,'#33507e');R(-5+step,-2,6,2,'#4a3220'); /* overall legs and boots */
+ R(1-step,-13,4,13,'#2c4a74');R(0-step,-2,6,2,'#4a3220');
+ R(-6,-31,13,19,'#33507e');R(-6,-31,13,5,'#a03a30');R(-4,-26,9,14,'#3a5a8a');R(-1,-31,2,5,'#d8b25e'); /* the bib over a red shirt, strap buckles shining */
+ R(-8,-30,3,11,'#a03a30');R(6,-30,3,11,'#8a2f28'); /* sleeves */
+ R(-4,-42,9,11,'#d29a62');R(-4,-35,9,4,'#6a4a26');R(0,-33,3,1,'#e8e2d4'); /* face, beard, a grin */
+ R(-8,-43,17,2,'#d8b25e');R(-4,-48,9,5,'#c9a44a');R(-4,-44,9,1,'#7a4a1a'); /* the straw hat: wide brim, crown, dark band */
+ if(st==='wind'||st==='swing'){const bx=st==='wind'?-2:8,by=st==='wind'?-48:-44;
+  ctx.save();ctx.translate(bx,by);ctx.rotate(st==='wind'?-.5:.7);banjoBody();ctx.restore();
+  R(-2,-38,3,10,'#d29a62');R(3,-40,3,9,'#d29a62')} /* both arms up with the banjo - raised to swing it */
+ else{ctx.save();ctx.translate(7,-21);ctx.rotate(.5);banjoBody();ctx.restore();
+  const strum=st==='strum'?Math.round(Math.sin(a*.9)*2):0;
+  R(2,-24+strum,3,8,'#d29a62');R(-6,-26,3,7,'#d29a62')}} /* carried across the body; the strumming hand works when he plays */
 function drawOfficer(e){ /* code enforcement: shirt, tie and a clipboard; he wants the camp, not Lazarus */
  const a=e.anim,st=e.st==='walk'?Math.round(Math.sin(a*.22)*2):0;
  R(-4+st,-12,4,12,'#2c2c34');R(-5+st,-1,6,3,'#111');R(1-st,-12,4,12,'#34343e');R(0-st,-1,6,3,'#111');
@@ -1103,6 +1187,8 @@ function drawShock(s){const x=Math.round(s.x-camX);if(x<-30||x>W+30)return;
  ctx.fillStyle='rgba(200,180,140,.25)';ctx.beginPath();ctx.ellipse(x,s.y,16,4,0,0,7);ctx.fill();
  ctx.fillStyle='#6e6152';ctx.beginPath();ctx.moveTo(x-12,s.y);ctx.lineTo(x-6,s.y-13);ctx.lineTo(x-2,s.y-5);ctx.lineTo(x+2,s.y-16);ctx.lineTo(x+7,s.y-6);ctx.lineTo(x+12,s.y);ctx.fill();
  R(x-4,s.y-9,3,3,'#8a7a63');R(x+3,s.y-12,2,2,'#8a7a63')}
+function drawNote(s){const x=Math.round(s.x-camX);if(x<-30||x>W+30)return;const y=Math.round(s.y-30+Math.sin((frame+s.x)*.3)*2);
+ txt('\u266a',x,y,12,'#ffd34f','center',null);R(x+4,y+2,1,6,'#ffd34f');R(x+4,y+2,3,2,'#ffd34f')} /* a strummed note on its way down the lane */
 function drawEnt(e){
  const x=e.x-camX;if(x<-90||x>W+90)return;
  const boss=e.type==='boss';shadow(x,e.y,boss?30:e.type==='B'||e.type==='P'?Math.max(5,15-e.z*.08):e.type==='C'?18:e.type==='O'?16:15);
@@ -1111,7 +1197,7 @@ function drawEnt(e){
  ctx.save();ctx.translate(Math.round(x),Math.round(e.y-e.z));const sc=boss?BOSS_SCALE[e.kind]:(ESCALE[e.type]||1);ctx.scale(e.face*sc,sc);
  if(e.dead){ctx.translate(0,-8);ctx.rotate(e.type==='B'||e.type==='P'?Math.PI:-.6)}
  if(e.flash>0&&frame%4<2)ctx.globalAlpha=.35;
- if(e.type==='B')drawRat(e);else if(e.type==='T')drawRatCritter(e);else if(e.type==='O')drawOfficer(e);else if(e.type==='P')drawPigeon(e);else if(e.type==='C'||e.kind==='scratch')drawCat(e,boss);else drawRaccoon(e,boss);
+ if(e.type==='B')drawRat(e);else if(e.type==='T')drawRatCritter(e);else if(e.type==='O')drawOfficer(e);else if(e.type==='H')drawHillbilly(e);else if(e.type==='P')drawPigeon(e);else if(e.type==='C'||e.kind==='scratch')drawCat(e,boss);else drawRaccoon(e,boss);
  ctx.restore();
  if(e.flash>0){ctx.save();ctx.globalAlpha=.35;for(let i=0;i<3;i++)R(Math.round(x)-6+i*5,Math.round(e.y-e.z-e.h/2)-2,2,2,'#ffffff');ctx.restore()}
 }
@@ -1183,7 +1269,7 @@ function drawTrucks(){ /* v5 addendum: food trucks - parked scenery, not enemies
   R(x-18,126,16,12,'#d8d3c8');R(x-14,122,8,4,'#8a8378'); /* a cook at the window */
   for(let wx=-38;wx<=38;wx+=76){ctx.fillStyle='#121216';ctx.beginPath();ctx.arc(x+wx,156,9,0,7);ctx.fill();ctx.fillStyle='#5a6270';ctx.beginPath();ctx.arc(x+wx,156,4,0,7);ctx.fill()}
   R(x-30,88,60,13,'#c2262e');txt('HOT EATS',x,91,7,'#ffe9a8','center',null); /* roof sign */
-  if(truckAt()===tx){const msg=freeMealPending&&hasSkill('meal')?'FREE MEAL - ON THE CAMP - PRESS J':wallet>0?'PRESS J TO EAT - 1 CARD = +'+mealHeal()+' HP':pStep(2)>0&&canBag>=8?'PRESS J TO EAT - 8 CANS':'NO EBT CARDS - RATS DROP THEM';
+  if(truckAt()===tx){const msg=freeMealPending&&hasSkill('meal')?'FREE MEAL AT THE TRUCK - PRESS J FOR THE MENU':wallet>0?'PRESS J FOR THE MENU - FOUR FOODS, FOUR HELPS':pStep(2)>0&&canBag>=8?'PRESS J FOR THE MENU - A MEAL FOR 8 CANS':'NO EBT CARDS - RATS DROP THEM';
    R(x-92,64,184,13,'rgba(0,0,0,.72)');txt(msg,x,67,5,(wallet>0||(freeMealPending&&hasSkill('meal')))?'#ffd34f':'#ff9a8a','center')}}}
 function drawCamp(){const x=Math.round(bonus.campX-camX); /* the camp: a tent at the left edge, three pixel hearts over it */
  ctx.fillStyle='#3a2c18';ctx.beginPath();ctx.moveTo(x-24,254);ctx.lineTo(x,196);ctx.lineTo(x+24,254);ctx.closePath();ctx.fill();
@@ -1204,6 +1290,7 @@ function hud(){
  if(doubleHit())txt('DOUBLE HIT!',136,44,5,frame%24<16?'#ffd34f':'#8a6d14');
  R(8,54,10,7,'#1a3a7a');R(8,54,10,2,'#2a6ad1');txt('EBT x'+wallet,22,55,6,'#7fd0ff');if(P.armor>0)txt('ARMOR '+P.armor,86,55,6,'#d7dde6'); /* the carried cards, always on show */
  txt('ART '+artFound.size+'/16',186,55,6,'#ffd34f');if(encoreTokens>0)txt('ENCORE TOKEN x'+encoreTokens,256,55,6,'#ffd34f');if(echelon>0)txt('ECHELON '+(echelon+1),150,44,5,'#c89aff');
+ if(foodSpdT>0)txt('FISH TACOS '+Math.ceil(foodSpdT/60)+'s',8,64,5,'#7fd0ff');if(foodAtkT>0)txt('CHILI DOG '+Math.ceil(foodAtkT/60)+'s',foodSpdT>0?100:8,64,5,'#ff8a4f'); /* v7.2 candidate: the truck buffs count down on the HUD while they last */
  txt('STAGE '+(stageIdx+1)+' / '+STAGES.length,W-8,22,6,'#7fd0ff','right');
  txt(st.name,W-8,32,5,'#ddd','right');
  if(P.meter>=100&&frame%40<28)txt('ROCK READY',W-8,44,6,'#ffd34f','right');
@@ -1272,14 +1359,14 @@ function draw(){ensureSprites();if(BGDirty&&frame%20===0)bakeBG();ctx.setTransfo
  ctx.save();if(shake>0){const sm=Math.min(4.5,shake*.45);ctx.translate(rnd(sm*2+1)-sm,rnd(sm*2+1)-sm)}
  drawBG();drawTrucks();drawBins();drawSnares();
  if(bonus&&bonus.kind===2)drawCamp();
- const list=[...pickups.map(k=>({y:k.y-.1,d:()=>k.kind==='potion'?drawPotion(k):k.kind==='art'?drawArtPiece(k):k.kind==='ebt'?drawEBT(k):k.kind==='can'?drawCan(k):k.kind==='armor'?drawArmor(k):drawPizza(k)})),...projs.map(s=>({y:s.y+.2,d:()=>drawShock(s)})),...enemies.map(e=>({y:e.y,d:()=>drawEnt(e)})),...throws.map(w=>({y:w.y+.15,d:()=>drawThrow(w)}))];
+ const list=[...pickups.map(k=>({y:k.y-.1,d:()=>k.kind==='potion'?drawPotion(k):k.kind==='art'?drawArtPiece(k):k.kind==='ebt'?drawEBT(k):k.kind==='can'?drawCan(k):k.kind==='armor'?drawArmor(k):drawPizza(k)})),...projs.map(s=>({y:s.y+.2,d:()=>s.kind==='note'?drawNote(s):drawShock(s)})),...enemies.map(e=>({y:e.y,d:()=>drawEnt(e)})),...throws.map(w=>({y:w.y+.15,d:()=>drawThrow(w)}))];
  if(dog)list.push({y:dog.y+.1,d:drawDog});
  if(state!=='win')list.push({y:P.y,d:drawLaz});
  list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
  if(holdChord){ctx.strokeStyle='rgba(255,79,163,.55)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(Math.round(P.x-camX),Math.round(P.y-8),90+10*pStep(3),20,0,0,7);ctx.stroke()} /* the held chord's circle */
  drawFX();ctx.restore();if(flashFrame>0){flashFrame--;ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(0,0,W,H)}
  if(!vigGrad){vigGrad=ctx.createRadialGradient(W/2,H/2,H*.42,W/2,H/2,H*.78);vigGrad.addColorStop(0,'rgba(0,0,0,0)');vigGrad.addColorStop(1,'rgba(0,0,0,.30)')}ctx.fillStyle=vigGrad;ctx.fillRect(0,0,W,H); /* vignette: the corners fall off into the night */
- if(state==='play')hud();else if(state==='choice'){hud();drawChoice()}
+ if(state==='play')hud();else if(state==='choice'){hud();drawChoice()}else if(state==='menu'){hud();drawMenu()}
  else if(state==='gallery')drawGallery();else if(state==='artwin')drawArtWin();else if(state==='profchoice')drawProfChoice();
  else if(state==='title'){overlay(.6);
   txt('HOMELESS',W/2,26,24,'#e0302f','center','#300');txt('ROCK STAR',W/2,58,24,'#ffd34f','center','#420');
@@ -1335,8 +1422,8 @@ requestAnimationFrame(loop);
 window.__HRS={get state(){return state},get stageIdx(){return stageIdx},get stage(){return STAGES[stageIdx]},get P(){return P},
  get enemies(){return enemies},get boss(){return boss},get score(){return score},get waves(){return waves},get projs(){return projs},
  get pickups(){return pickups},get camX(){return camX},get pops(){return pops},get frame(){return frame},get bonus(){return bonus},
- stages:STAGES,hurtEnemy,tick,pressObj:press,keysObj:keys,mkR,mkB,mkC,mkP,mkBoss,mkRat,mkO,autoFace,bossBarFracs,bossBarFlash,startBonus,endBonus,pickStat,pickProf,pickSecondary,unlockPoint,startRun,saveGame,loadGame,maxHp,atkMult,spdMult,doubleHit,raccoonMult,enemyMult,hurtPlayer,tryEat,truckAt,doFeedback,doRiff,spendToken,buildLine,mealHeal,
- get stats(){return stats},get choice(){return choice},get art(){return ART},get wallet(){return wallet},
+ stages:STAGES,hurtEnemy,tick,pressObj:press,keysObj:keys,mkR,mkB,mkC,mkP,mkBoss,mkRat,mkO,mkH,autoFace,bossBarFracs,bossBarFlash,startBonus,endBonus,pickStat,pickProf,pickSecondary,unlockPoint,startRun,saveGame,loadGame,maxHp,atkMult,spdMult,doubleHit,raccoonMult,enemyMult,hurtPlayer,tryEat,truckAt,openMenu,pickFood,foodAvail,foods:FOODS,doFeedback,doRiff,spendToken,buildLine,mealHeal,
+ get stats(){return stats},get choice(){return choice},get art(){return ART},get wallet(){return wallet},get menu(){return menu},get foodSpdT(){return foodSpdT},get foodAtkT(){return foodAtkT},
  get skills(){return skills},get profs(){return profs},get pStep(){return pStep},get echelon(){return echelon},get echelonUnlocked(){return echelonUnlocked},
  get costume(){return costume},get costumesUnlocked(){return costumesUnlocked},get artFound(){return artFound},get artDone(){return artDone},
  get canBag(){return canBag},get tokens(){return encoreTokens},get dog(){return dog},get snares(){return snares},get holdChord(){return holdChord},
