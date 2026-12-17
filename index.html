@@ -188,10 +188,12 @@ cv.addEventListener('pointerdown',e=>{tap('start');
   if(!hit){const b=mapBackRect();if(cx>=b.x&&cx<=b.x+b.w&&cy>=b.y&&cy<=b.y+b.h){state='title';stT=0;sfx('pick')}}
   press.start=false} /* every tap on the map is spent on the map */
  else if(state==='play'){
+  const PB=pauseBtnRect();
   if(pauseMenu){const rc=pauseRects();
    if(cx>=rc[0].x&&cx<=rc[0].x+rc[0].w&&cy>=rc[0].y&&cy<=rc[0].y+rc[0].h){pauseMenu=false;sfx('pick')}
    else if(cx>=rc[1].x&&cx<=rc[1].x+rc[1].w&&cy>=rc[1].y&&cy<=rc[1].y+rc[1].h)backToMap();
    press.start=false}
+  else if(!pauseHeld()&&cx>=PB.x&&cx<=PB.x+PB.w&&cy>=PB.y&&cy<=PB.y+PB.h){pauseMenu=true;pauseArm=8;sfx('pick');press.start=false} /* the on-screen pause button, hit-tested before the duel's cards and the street and only inside its own small box: the same opening the P key makes - same menu, same arm, same sound - and the tap is spent there */
   else if(battle){if(battle.phase==='player'){const rc=battleRects();for(let i=0;i<5;i++){const q=rc[i];if(cx>=q.x&&cx<=q.x+q.w&&cy>=q.y&&cy<=q.y+q.h)battlePick(i)}}press.start=false} /* the duel's cards are tapped like every other menu's; the tap must not also read as a street press */
   else if(cx>=424&&cy<=30){state='gallery';galleryReturn='play'}
   else if(cx>=204&&cx<=276&&cy<=30){pauseMenu=true;pauseArm=8;sfx('pick')} /* the top-centre tap pauses - the touch road to the pause, whose doors are the street and the map */
@@ -1087,6 +1089,21 @@ function drawPause(){
  txt('THE STYLE CHANGES AT THE TITLE OR THE MAP - NEVER MID-STAGE',W/2,218,5,'#9fd8ff','center');
  txt('BACK TO THE MAP DISCARDS THIS ATTEMPT - ART FOUND IS KEPT',W/2,230,5,'#9fd8ff','center');
 }
+/* ---------- the on-screen pause button (pause-button candidate, 2026-12-16) ----------
+   A phone player has no P key, so the pause gets a drawn button: two gold
+   bars in a small dark box, top-centre of the field. The four corners of the
+   HUD are all taken - top-left is the health panel and its rows, top-right
+   is the score and stage lines (and the gallery's tap zone), bottom-left
+   and bottom-right are the duel's cards during an encounter and the boss
+   lifebars near the floor - but the top-centre strip above y=40 holds
+   nothing but the invisible pause tap the game already keeps there
+   (x 204-276, y up to 30). The button sits inside that strip and makes the
+   old invisible tap visible; it opens the same pause menu the P key opens,
+   under the same guard, and it is neither drawn nor live while the pause
+   menu itself is open. */
+function pauseBtnRect(){return{x:228,y:4,w:24,h:22}}
+function pauseHeld(){return (rescue&&rescue.phase!=='leave')||(meeting&&(meeting.phase==='intro'||meeting.phase==='help'))} /* the two scenes that hold the whole tick - the wife's rescue and June's meeting: the P key cannot pause there (see the tick), and neither can the button */
+function drawPauseBtn(){const q=pauseBtnRect();R(q.x,q.y,q.w,q.h,'rgba(0,0,0,.55)');ctx.strokeStyle='#ffd34f';ctx.lineWidth=1;ctx.strokeRect(q.x+.5,q.y+.5,q.w-1,q.h-1);R(q.x+6,q.y+5,4,12,'#ffd34f');R(q.x+14,q.y+5,4,12,'#ffd34f')}
 
 function pickSecondary(i){secondaryProf=i;saveGame();pop(P.x,P.y,78,'SECOND PROFESSION: '+PROFS[i][0],'#c89aff');sfx('pick');state='play'}
 
@@ -2220,7 +2237,7 @@ function draw(){ensureSprites();if(BGDirty&&frame%20===0)bakeBG();ctx.setTransfo
  if(holdChord){ctx.strokeStyle='rgba(255,79,163,.55)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(Math.round(P.x-camX),Math.round(P.y-8),90+10*pStep(3),20,0,0,7);ctx.stroke()} /* the held chord's circle */
  drawFX();ctx.restore();if(flashFrame>0){flashFrame--;ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(0,0,W,H)}
  if(!vigGrad){vigGrad=ctx.createRadialGradient(W/2,H/2,H*.42,W/2,H/2,H*.78);vigGrad.addColorStop(0,'rgba(0,0,0,0)');vigGrad.addColorStop(1,'rgba(0,0,0,.30)')}ctx.fillStyle=vigGrad;ctx.fillRect(0,0,W,H); /* vignette: the corners fall off into the night */
- if(state==='play'){hud();if(battle)drawBattle();if(pauseMenu)drawPause();if(juneSay)drawJuneSay()}else if(state==='choice'){hud();drawChoice()}else if(state==='menu'){hud();drawMenu()}
+ if(state==='play'){hud();if(battle)drawBattle();if(!pauseMenu&&!pauseHeld())drawPauseBtn();if(pauseMenu)drawPause();if(juneSay)drawJuneSay()}else if(state==='choice'){hud();drawChoice()}else if(state==='menu'){hud();drawMenu()}
  else if(state==='gallery')drawGallery();else if(state==='artwin')drawArtWin();else if(state==='profchoice')drawProfChoice();else if(state==='skins')drawSkins();
  else if(state==='map')drawMap();
  else if(state==='title'){overlay(.6);
@@ -2316,7 +2333,7 @@ window.__HRS={get state(){return state},get stageIdx(){return stageIdx},get stag
  get skills(){return skills},get profs(){return profs},get pStep(){return pStep},get echelon(){return echelon},get echelonUnlocked(){return echelonUnlocked},
  get costume(){return costume},get costumesUnlocked(){return costumesUnlocked},get gskin(){return gskin},get gskins(){return GSKINS},get skinPackOwned(){return skinPackOwned},get skinPackUnlocked(){return skinPackUnlocked()},get skinReviewUnlock(){return skinReviewUnlock},get artFound(){return artFound},get artDone(){return artDone},
  get canBag(){return canBag},get tokens(){return encoreTokens},get dog(){return dog},get wife(){return wife},get june(){return june},get meeting(){return meeting},get juneMetRun(){return juneMetRun},get juneMetEver(){return juneMetEver},get juneSay(){return juneSay},juneData:JUNE,juneThrowCd,startMeeting,setJuneMetEver(v){juneMetEver=!!v;saveGame()},get wifeUsed(){return wifeUsed},get rescue(){return rescue},get snares(){return snares},get holdChord(){return holdChord},
- get playStyle(){return playStyle},get battle(){return battle},get pauseMenu(){return pauseMenu},get battleGrace(){return battleGrace},setPlayStyle,battlePick,battleRects,pauseRects,foeName,battleSnackAvail,battleRockAvail,
+ get playStyle(){return playStyle},get battle(){return battle},get pauseMenu(){return pauseMenu},get battleGrace(){return battleGrace},setPlayStyle,battlePick,battleRects,pauseRects,pauseBtnRect,foeName,battleSnackAvail,battleRockAvail,
  get profSel(){return profSel},profPanelRect,profPrevRect,profNextRect,profTab,wrapLines,profsData:PROFS,
  get quarters(){return quarters},get progress(){return progress},get clearedStages(){return clearedStages},get resumeStage(){return resumeStage},get resumeSSS(){return resumeSSS},get replay(){return replay},get runWon(){return runWon},hasProgress,saveProgress,continueRun,insertQuarter,quarterRect,mapPick,mapNode,mapInfo,mapRects,mapBackRect,backToMap,restoreRun,
  get stageClaims(){return stageClaims},get attempt(){return attempt},get stagePicksDone(){return stagePicksDone},get bonusPicksDone(){return bonusPicksDone},beginAttempt,dropOrScore,get freeMealPending(){return freeMealPending},get searchedBins(){return searchedBins},get dogUsed(){return dogUsed},get secondSetUsed(){return secondSetUsed},
